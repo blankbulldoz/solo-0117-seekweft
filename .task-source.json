@@ -1,0 +1,4399 @@
+{
+  "task_source_schema_version": 1,
+  "cc_feedback_profile": "cc-feedback-2611",
+  "project_domain": "系统与存储",
+  "project_subdirection": "运行态黑盒剖析与原地热修",
+  "supported_task_types": [
+    "功能开发",
+    "功能优化",
+    "代码重构",
+    "质量保障",
+    "项目维护",
+    "技术讨论",
+    "问题排查与诊断",
+    "部署运维",
+    "泛Agent需求"
+  ],
+  "type_coverage": {
+    "功能开发": {
+      "status": "supported",
+      "reason": "归并行含完整次序和标签阶段，可支撑跨页与跨路新消费",
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/media.py"
+      ]
+    },
+    "功能优化": {
+      "status": "supported",
+      "reason": "真实最近页复读和页内取数行为可演进",
+      "source_anchors": [
+        "seekweft/cursors.py",
+        "seekweft/readers.py"
+      ]
+    },
+    "代码重构": {
+      "status": "supported",
+      "reason": "页提交和读口占用跨越两处串行边界",
+      "source_anchors": [
+        "seekweft/service.py",
+        "seekweft/cursors.py"
+      ]
+    },
+    "质量保障": {
+      "status": "supported",
+      "reason": "可从介质与并发回执独立重建逐页前缀",
+      "source_anchors": [
+        "examples/stream.py",
+        "seekweft/receipt.py"
+      ]
+    },
+    "项目维护": {
+      "status": "supported",
+      "reason": "代次淘汰、名额和现场接续有明确维护边界",
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/handles.py"
+      ]
+    },
+    "技术讨论": {
+      "status": "supported",
+      "reason": "预取调用和额外取回行随页长变化，可比较现场策略",
+      "source_anchors": [
+        "seekweft/readers.py",
+        "seekweft/meter.py"
+      ]
+    },
+    "问题排查与诊断": {
+      "status": "supported",
+      "reason": "系统读调用和应用归并量可排查不同来源",
+      "source_anchors": [
+        "seekweft/process.py",
+        "seekweft/meter.py"
+      ]
+    },
+    "部署运维": {
+      "status": "supported",
+      "reason": "Linux 独立服务提供条件换代及在途核对",
+      "source_anchors": [
+        "seekweft/policy.py",
+        "examples/stream.py"
+      ]
+    },
+    "泛Agent需求": {
+      "status": "supported",
+      "reason": "多份含重取的交接流可按物理行核对并导出交接原件",
+      "source_anchors": [
+        "examples/cut.py",
+        "seekweft/records.py"
+      ]
+    },
+    "依赖升级与迁移": {
+      "status": "unsupported",
+      "reason": "仅标准库与一种定长表示，未核实已有消费者需要的迁移目标",
+      "source_anchors": [
+        "seekweft/records.py",
+        "seekweft/server.py"
+      ]
+    },
+    "Bugfix": {
+      "status": "no_verified_defect",
+      "reason": "未证实违反取页或策略契约的真实缺陷",
+      "source_anchors": [
+        "seekweft/cursors.py",
+        "seekweft/policy.py"
+      ]
+    }
+  },
+  "prompt_contract": {
+    "schema_version": 1,
+    "mode": "integrated",
+    "baseline_tier": "deep-task-ready",
+    "generation_scope": {
+      "mode": "all_supported"
+    },
+    "maximum_project_prompts": 10,
+    "minimum_active_prompts": {},
+    "planned_output_types": [
+      "功能开发",
+      "功能优化",
+      "部署运维",
+      "技术讨论",
+      "泛Agent需求"
+    ],
+    "minimum_anchors": {
+      "功能开发": 15,
+      "功能优化": 15,
+      "代码重构": 15,
+      "质量保障": 15,
+      "项目维护": 15,
+      "技术讨论": 15,
+      "问题排查与诊断": 15,
+      "部署运维": 15,
+      "泛Agent需求": 15
+    },
+    "capacity_floor": {
+      "modules": 8,
+      "workflows": 10,
+      "mechanisms": 8,
+      "entities": 8,
+      "state_machines": 5,
+      "extension_seams": 12,
+      "tension_points": 10
+    }
+  },
+  "entities": [
+    {
+      "id": "track",
+      "label": "处理器轨迹",
+      "relations": [
+        "track.references.event"
+      ],
+      "invariants": [
+        "行号只在本路有序"
+      ]
+    },
+    {
+      "id": "io",
+      "label": "设备操作",
+      "relations": [
+        "io.references.event"
+      ],
+      "invariants": [
+        "同路标签先完成后复用"
+      ]
+    },
+    {
+      "id": "event",
+      "label": "轨迹行",
+      "relations": [
+        "event.references.track"
+      ],
+      "invariants": [
+        "同拍保留所有物理行"
+      ]
+    },
+    {
+      "id": "span",
+      "label": "拍段",
+      "relations": [
+        "span.references.track"
+      ],
+      "invariants": [
+        "结束拍不含"
+      ]
+    },
+    {
+      "id": "cursor",
+      "label": "读口",
+      "relations": [
+        "cursor.references.span"
+      ],
+      "invariants": [
+        "只允许最近页重取"
+      ]
+    },
+    {
+      "id": "page",
+      "label": "事件页",
+      "relations": [
+        "page.references.cursor"
+      ],
+      "invariants": [
+        "一页一个取数代次"
+      ]
+    },
+    {
+      "id": "mark",
+      "label": "位置书签",
+      "relations": [
+        "mark.references.cursor"
+      ],
+      "invariants": [
+        "撤销不改变已接读位置"
+      ]
+    },
+    {
+      "id": "revision",
+      "label": "策略代次",
+      "relations": [
+        "revision.references.page"
+      ],
+      "invariants": [
+        "复原生成新代"
+      ]
+    },
+    {
+      "id": "prefix",
+      "label": "累计摘要",
+      "relations": [
+        "prefix.references.page"
+      ],
+      "invariants": [
+        "按交付顺序承接"
+      ]
+    },
+    {
+      "id": "sample",
+      "label": "现场采样",
+      "relations": [
+        "sample.references.revision"
+      ],
+      "invariants": [
+        "进程标识变化后不跨进程求差"
+      ]
+    }
+  ],
+  "state_machines": [
+    {
+      "subject": "track",
+      "states": [
+        "generated",
+        "checked",
+        "serving"
+      ],
+      "transitions": [
+        "generated->checked",
+        "checked->serving"
+      ],
+      "invariants": [
+        "行号只在本路有序"
+      ]
+    },
+    {
+      "subject": "io",
+      "states": [
+        "free",
+        "issued",
+        "completed"
+      ],
+      "transitions": [
+        "free->issued",
+        "issued->completed",
+        "completed->issued"
+      ],
+      "invariants": [
+        "同路标签先完成后复用"
+      ]
+    },
+    {
+      "subject": "cursor",
+      "states": [
+        "ready",
+        "reading",
+        "exhausted",
+        "closed"
+      ],
+      "transitions": [
+        "ready->reading",
+        "reading->exhausted",
+        "exhausted->closed",
+        "reading->ready",
+        "ready->closed"
+      ],
+      "invariants": [
+        "只允许最近页重取"
+      ]
+    },
+    {
+      "subject": "page",
+      "states": [
+        "collecting",
+        "delivered",
+        "replayable",
+        "expired"
+      ],
+      "transitions": [
+        "collecting->delivered",
+        "delivered->replayable",
+        "replayable->expired"
+      ],
+      "invariants": [
+        "一页一个取数代次"
+      ]
+    },
+    {
+      "subject": "mark",
+      "states": [
+        "captured",
+        "released"
+      ],
+      "transitions": [
+        "captured->released"
+      ],
+      "invariants": [
+        "撤销不改变已接读位置"
+      ]
+    },
+    {
+      "subject": "revision",
+      "states": [
+        "current",
+        "historical",
+        "evicted"
+      ],
+      "transitions": [
+        "current->historical",
+        "historical->evicted"
+      ],
+      "invariants": [
+        "复原生成新代"
+      ]
+    }
+  ],
+  "capability_families": [
+    {
+      "family": "归并次序",
+      "occupied_by": [
+        "event"
+      ],
+      "available": true
+    },
+    {
+      "family": "发起与完成",
+      "occupied_by": [
+        "io"
+      ],
+      "available": true
+    },
+    {
+      "family": "逐路首位",
+      "occupied_by": [
+        "span"
+      ],
+      "available": true
+    },
+    {
+      "family": "逐路结束位",
+      "occupied_by": [
+        "span"
+      ],
+      "available": true
+    },
+    {
+      "family": "每路实取量",
+      "occupied_by": [
+        "track"
+      ],
+      "available": true
+    },
+    {
+      "family": "下一物理位置",
+      "occupied_by": [
+        "cursor"
+      ],
+      "available": true
+    },
+    {
+      "family": "最近回执",
+      "occupied_by": [
+        "page"
+      ],
+      "available": true
+    },
+    {
+      "family": "累计前缀",
+      "occupied_by": [
+        "prefix"
+      ],
+      "available": true
+    },
+    {
+      "family": "冻结点",
+      "occupied_by": [
+        "mark"
+      ],
+      "available": true
+    },
+    {
+      "family": "续接页号",
+      "occupied_by": [
+        "cursor"
+      ],
+      "available": true
+    },
+    {
+      "family": "释放的前缀",
+      "occupied_by": [
+        "mark"
+      ],
+      "available": true
+    },
+    {
+      "family": "最终位置",
+      "occupied_by": [
+        "cursor"
+      ],
+      "available": true
+    },
+    {
+      "family": "生效代号",
+      "occupied_by": [
+        "revision"
+      ],
+      "available": true
+    },
+    {
+      "family": "新代来源",
+      "occupied_by": [
+        "revision"
+      ],
+      "available": true
+    },
+    {
+      "family": "现场归并量",
+      "occupied_by": [
+        "sample"
+      ],
+      "available": true
+    }
+  ],
+  "extension_seams": [
+    {
+      "id": "order",
+      "anchor": "merge records",
+      "entry": "page",
+      "distinct_outcome": "同拍按路号行号裁定",
+      "mechanism": "ranking_reorder"
+    },
+    {
+      "id": "pair",
+      "anchor": "media synth",
+      "entry": "open",
+      "distinct_outcome": "同路完成核对发起内容",
+      "mechanism": "state_machine"
+    },
+    {
+      "id": "lower",
+      "anchor": "bounds records",
+      "entry": "bounds",
+      "distinct_outcome": "不遗漏首个相等行",
+      "mechanism": "time_semantics"
+    },
+    {
+      "id": "upper",
+      "anchor": "bounds media",
+      "entry": "bounds",
+      "distinct_outcome": "末拍排除且空路无行",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "fetch",
+      "anchor": "readers merge",
+      "entry": "page",
+      "distinct_outcome": "只在本路上界内读",
+      "mechanism": "resource_lifecycle"
+    },
+    {
+      "id": "head",
+      "anchor": "merge cursors",
+      "entry": "position",
+      "distinct_outcome": "进度只包括已交付行",
+      "mechanism": "snapshot_consistency"
+    },
+    {
+      "id": "retry",
+      "anchor": "cursors meter",
+      "entry": "retry",
+      "distinct_outcome": "重取不改原代与计数",
+      "mechanism": "idempotency"
+    },
+    {
+      "id": "chain",
+      "anchor": "receipt cursors examples/cut.py",
+      "entry": "cut",
+      "distinct_outcome": "前次摘要与本页摘要串接",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "capture",
+      "anchor": "bookmarks service handles",
+      "entry": "mark",
+      "distinct_outcome": "书签位置匹配同一前缀",
+      "mechanism": "export_freeze"
+    },
+    {
+      "id": "resume",
+      "anchor": "service cursors",
+      "entry": "resume",
+      "distinct_outcome": "续接不继承最近页",
+      "mechanism": "recovery_rollback"
+    },
+    {
+      "id": "retire",
+      "anchor": "bookmarks handles service",
+      "entry": "forget",
+      "distinct_outcome": "续接的读口独立存续",
+      "mechanism": "delete_removal"
+    },
+    {
+      "id": "close",
+      "anchor": "handles service",
+      "entry": "close",
+      "distinct_outcome": "关闭后不再交付",
+      "mechanism": "concurrency"
+    },
+    {
+      "id": "tune",
+      "anchor": "policy meter",
+      "entry": "tune",
+      "distinct_outcome": "过期代不改上限",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "restore",
+      "anchor": "policy service",
+      "entry": "restore",
+      "distinct_outcome": "复原不会复用旧号",
+      "mechanism": "versioning_audit"
+    },
+    {
+      "id": "live",
+      "anchor": "process meter examples/stream.py examples/watch.py",
+      "entry": "live",
+      "distinct_outcome": "同一进程按归并代计数",
+      "mechanism": "concurrency"
+    }
+  ],
+  "tension_points": [
+    {
+      "workflow_id": "bounds",
+      "description": "相同拍号在边界两侧的归属",
+      "observable_failure": "末端事件混入"
+    },
+    {
+      "workflow_id": "open",
+      "description": "输入次序和路号身份",
+      "observable_failure": "同一路被重复计数"
+    },
+    {
+      "workflow_id": "page",
+      "description": "多路预读与实际交付不同",
+      "observable_failure": "页尾后丢行"
+    },
+    {
+      "workflow_id": "retry",
+      "description": "重取和新页处于不同策略",
+      "observable_failure": "前缀推进两次"
+    },
+    {
+      "workflow_id": "position",
+      "description": "物理位置与累计摘要同步",
+      "observable_failure": "接续位置与页摘要错配"
+    },
+    {
+      "workflow_id": "mark",
+      "description": "捕获与页提交互斥",
+      "observable_failure": "前缀和位置分离"
+    },
+    {
+      "workflow_id": "resume",
+      "description": "新读口继承位置但无旧页",
+      "observable_failure": "重复历史回执"
+    },
+    {
+      "workflow_id": "forget",
+      "description": "撤销与恢复独立",
+      "observable_failure": "误删已接续读口"
+    },
+    {
+      "workflow_id": "close",
+      "description": "关闭与归并交错",
+      "observable_failure": "已关闭仍可翻页"
+    },
+    {
+      "workflow_id": "tune",
+      "description": "同时控制时的代号竞争",
+      "observable_failure": "覆盖他人设定"
+    },
+    {
+      "workflow_id": "restore",
+      "description": "历史目标与当前身份不同",
+      "observable_failure": "复用旧号令失效操作复活"
+    },
+    {
+      "workflow_id": "web",
+      "description": "浏览器进程身份与临时标识",
+      "observable_failure": "误用上个进程的读口"
+    },
+    {
+      "workflow_id": "cut",
+      "description": "重取页与原始条数",
+      "observable_failure": "重取计为新增"
+    },
+    {
+      "workflow_id": "live",
+      "description": "切换采样与实际交付的时点",
+      "observable_failure": "误判旧页策略"
+    }
+  ],
+  "prompt_anchors": [
+    {
+      "id": "order-1",
+      "task_type": "功能开发",
+      "capability_family": "归并次序",
+      "subject": "event",
+      "state": "同拍跨路",
+      "invariant": "同拍按路号行号裁定",
+      "observable": "页面路序",
+      "primary_mechanism": "ranking_reorder",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "collect",
+          "event"
+        ]
+      },
+      "extension_seam_id": "order"
+    },
+    {
+      "id": "order-2",
+      "task_type": "功能优化",
+      "capability_family": "归并次序",
+      "subject": "event",
+      "state": "同拍跨路",
+      "invariant": "同拍按路号行号裁定",
+      "observable": "页间相邻行",
+      "primary_mechanism": "ranking_reorder",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "collect",
+          "event"
+        ]
+      }
+    },
+    {
+      "id": "order-3",
+      "task_type": "代码重构",
+      "capability_family": "归并次序",
+      "subject": "event",
+      "state": "同拍跨路",
+      "invariant": "同拍按路号行号裁定",
+      "observable": "堆首选择",
+      "primary_mechanism": "ranking_reorder",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "collect",
+          "event"
+        ]
+      }
+    },
+    {
+      "id": "order-4",
+      "task_type": "质量保障",
+      "capability_family": "归并次序",
+      "subject": "event",
+      "state": "同拍跨路",
+      "invariant": "同拍按路号行号裁定",
+      "observable": "并列行逐条吻合",
+      "primary_mechanism": "ranking_reorder",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "collect",
+          "event"
+        ]
+      }
+    },
+    {
+      "id": "order-5",
+      "task_type": "项目维护",
+      "capability_family": "归并次序",
+      "subject": "event",
+      "state": "同拍跨路",
+      "invariant": "同拍按路号行号裁定",
+      "observable": "排序约定",
+      "primary_mechanism": "ranking_reorder",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "collect",
+          "event"
+        ]
+      }
+    },
+    {
+      "id": "order-6",
+      "task_type": "技术讨论",
+      "capability_family": "归并次序",
+      "subject": "event",
+      "state": "同拍跨路",
+      "invariant": "同拍按路号行号裁定",
+      "observable": "重拍边界代价",
+      "primary_mechanism": "ranking_reorder",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "collect",
+          "event"
+        ]
+      }
+    },
+    {
+      "id": "order-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "归并次序",
+      "subject": "event",
+      "state": "同拍跨路",
+      "invariant": "同拍按路号行号裁定",
+      "observable": "乱序来源",
+      "primary_mechanism": "ranking_reorder",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "collect",
+          "event"
+        ]
+      }
+    },
+    {
+      "id": "order-8",
+      "task_type": "部署运维",
+      "capability_family": "归并次序",
+      "subject": "event",
+      "state": "同拍跨路",
+      "invariant": "同拍按路号行号裁定",
+      "observable": "多路同拍回放",
+      "primary_mechanism": "ranking_reorder",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "collect",
+          "event"
+        ]
+      }
+    },
+    {
+      "id": "order-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "归并次序",
+      "subject": "event",
+      "state": "同拍跨路",
+      "invariant": "同拍按路号行号裁定",
+      "observable": "同拍行清单",
+      "primary_mechanism": "ranking_reorder",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "collect",
+          "event"
+        ]
+      }
+    },
+    {
+      "id": "pair-1",
+      "task_type": "功能开发",
+      "capability_family": "发起与完成",
+      "subject": "io",
+      "state": "标签循环",
+      "invariant": "同路完成核对发起内容",
+      "observable": "路内生命周期",
+      "primary_mechanism": "state_machine",
+      "workflow_ids": [
+        "open"
+      ],
+      "source_anchors": [
+        "seekweft/media.py",
+        "seekweft/synth.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/media.py",
+          "seekweft/synth.py"
+        ],
+        "functions": [
+          "inspect_track",
+          "produce"
+        ]
+      },
+      "extension_seam_id": "pair"
+    },
+    {
+      "id": "pair-2",
+      "task_type": "功能优化",
+      "capability_family": "发起与完成",
+      "subject": "io",
+      "state": "标签循环",
+      "invariant": "同路完成核对发起内容",
+      "observable": "校验终点",
+      "primary_mechanism": "state_machine",
+      "workflow_ids": [
+        "open"
+      ],
+      "source_anchors": [
+        "seekweft/media.py",
+        "seekweft/synth.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/media.py",
+          "seekweft/synth.py"
+        ],
+        "functions": [
+          "inspect_track",
+          "produce"
+        ]
+      }
+    },
+    {
+      "id": "pair-3",
+      "task_type": "代码重构",
+      "capability_family": "发起与完成",
+      "subject": "io",
+      "state": "标签循环",
+      "invariant": "同路完成核对发起内容",
+      "observable": "阶段判定",
+      "primary_mechanism": "state_machine",
+      "workflow_ids": [
+        "open"
+      ],
+      "source_anchors": [
+        "seekweft/media.py",
+        "seekweft/synth.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/media.py",
+          "seekweft/synth.py"
+        ],
+        "functions": [
+          "inspect_track",
+          "produce"
+        ]
+      }
+    },
+    {
+      "id": "pair-4",
+      "task_type": "质量保障",
+      "capability_family": "发起与完成",
+      "subject": "io",
+      "state": "标签循环",
+      "invariant": "同路完成核对发起内容",
+      "observable": "空悬标签拒收",
+      "primary_mechanism": "state_machine",
+      "workflow_ids": [
+        "open"
+      ],
+      "source_anchors": [
+        "seekweft/media.py",
+        "seekweft/synth.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/media.py",
+          "seekweft/synth.py"
+        ],
+        "functions": [
+          "inspect_track",
+          "produce"
+        ]
+      }
+    },
+    {
+      "id": "pair-5",
+      "task_type": "项目维护",
+      "capability_family": "发起与完成",
+      "subject": "io",
+      "state": "标签循环",
+      "invariant": "同路完成核对发起内容",
+      "observable": "阶段编码约定",
+      "primary_mechanism": "state_machine",
+      "workflow_ids": [
+        "open"
+      ],
+      "source_anchors": [
+        "seekweft/media.py",
+        "seekweft/synth.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/media.py",
+          "seekweft/synth.py"
+        ],
+        "functions": [
+          "inspect_track",
+          "produce"
+        ]
+      }
+    },
+    {
+      "id": "pair-6",
+      "task_type": "技术讨论",
+      "capability_family": "发起与完成",
+      "subject": "io",
+      "state": "标签循环",
+      "invariant": "同路完成核对发起内容",
+      "observable": "启动扫描范围",
+      "primary_mechanism": "state_machine",
+      "workflow_ids": [
+        "open"
+      ],
+      "source_anchors": [
+        "seekweft/media.py",
+        "seekweft/synth.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/media.py",
+          "seekweft/synth.py"
+        ],
+        "functions": [
+          "inspect_track",
+          "produce"
+        ]
+      }
+    },
+    {
+      "id": "pair-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "发起与完成",
+      "subject": "io",
+      "state": "标签循环",
+      "invariant": "同路完成核对发起内容",
+      "observable": "介质拒载原因",
+      "primary_mechanism": "state_machine",
+      "workflow_ids": [
+        "open"
+      ],
+      "source_anchors": [
+        "seekweft/media.py",
+        "seekweft/synth.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/media.py",
+          "seekweft/synth.py"
+        ],
+        "functions": [
+          "inspect_track",
+          "produce"
+        ]
+      }
+    },
+    {
+      "id": "pair-8",
+      "task_type": "部署运维",
+      "capability_family": "发起与完成",
+      "subject": "io",
+      "state": "标签循环",
+      "invariant": "同路完成核对发起内容",
+      "observable": "只读文件就绪",
+      "primary_mechanism": "state_machine",
+      "workflow_ids": [
+        "open"
+      ],
+      "source_anchors": [
+        "seekweft/media.py",
+        "seekweft/synth.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/media.py",
+          "seekweft/synth.py"
+        ],
+        "functions": [
+          "inspect_track",
+          "produce"
+        ]
+      }
+    },
+    {
+      "id": "pair-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "发起与完成",
+      "subject": "io",
+      "state": "标签循环",
+      "invariant": "同路完成核对发起内容",
+      "observable": "配对素材",
+      "primary_mechanism": "state_machine",
+      "workflow_ids": [
+        "open"
+      ],
+      "source_anchors": [
+        "seekweft/media.py",
+        "seekweft/synth.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/media.py",
+          "seekweft/synth.py"
+        ],
+        "functions": [
+          "inspect_track",
+          "produce"
+        ]
+      }
+    },
+    {
+      "id": "lower-1",
+      "task_type": "功能开发",
+      "capability_family": "逐路首位",
+      "subject": "span",
+      "state": "左端重拍",
+      "invariant": "不遗漏首个相等行",
+      "observable": "选段起点",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "lower",
+          "locate"
+        ]
+      },
+      "extension_seam_id": "lower"
+    },
+    {
+      "id": "lower-2",
+      "task_type": "功能优化",
+      "capability_family": "逐路首位",
+      "subject": "span",
+      "state": "左端重拍",
+      "invariant": "不遗漏首个相等行",
+      "observable": "左侧对齐",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "lower",
+          "locate"
+        ]
+      }
+    },
+    {
+      "id": "lower-3",
+      "task_type": "代码重构",
+      "capability_family": "逐路首位",
+      "subject": "span",
+      "state": "左端重拍",
+      "invariant": "不遗漏首个相等行",
+      "observable": "行下界职责",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "lower",
+          "locate"
+        ]
+      }
+    },
+    {
+      "id": "lower-4",
+      "task_type": "质量保障",
+      "capability_family": "逐路首位",
+      "subject": "span",
+      "state": "左端重拍",
+      "invariant": "不遗漏首个相等行",
+      "observable": "各路首拍",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "lower",
+          "locate"
+        ]
+      }
+    },
+    {
+      "id": "lower-5",
+      "task_type": "项目维护",
+      "capability_family": "逐路首位",
+      "subject": "span",
+      "state": "左端重拍",
+      "invariant": "不遗漏首个相等行",
+      "observable": "左闭示例",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "lower",
+          "locate"
+        ]
+      }
+    },
+    {
+      "id": "lower-6",
+      "task_type": "技术讨论",
+      "capability_family": "逐路首位",
+      "subject": "span",
+      "state": "左端重拍",
+      "invariant": "不遗漏首个相等行",
+      "observable": "随机定位成本",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "lower",
+          "locate"
+        ]
+      }
+    },
+    {
+      "id": "lower-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "逐路首位",
+      "subject": "span",
+      "state": "左端重拍",
+      "invariant": "不遗漏首个相等行",
+      "observable": "起点缺失定位",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "lower",
+          "locate"
+        ]
+      }
+    },
+    {
+      "id": "lower-8",
+      "task_type": "部署运维",
+      "capability_family": "逐路首位",
+      "subject": "span",
+      "state": "左端重拍",
+      "invariant": "不遗漏首个相等行",
+      "observable": "多路介质探读",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "lower",
+          "locate"
+        ]
+      }
+    },
+    {
+      "id": "lower-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "逐路首位",
+      "subject": "span",
+      "state": "左端重拍",
+      "invariant": "不遗漏首个相等行",
+      "observable": "起始位表",
+      "primary_mechanism": "time_semantics",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/records.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/records.py"
+        ],
+        "functions": [
+          "lower",
+          "locate"
+        ]
+      }
+    },
+    {
+      "id": "upper-1",
+      "task_type": "功能开发",
+      "capability_family": "逐路结束位",
+      "subject": "span",
+      "state": "部分路耗尽",
+      "invariant": "末拍排除且空路无行",
+      "observable": "剩余量",
+      "primary_mechanism": "capacity",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/media.py"
+        ],
+        "functions": [
+          "locate",
+          "describe"
+        ]
+      },
+      "extension_seam_id": "upper"
+    },
+    {
+      "id": "upper-2",
+      "task_type": "功能优化",
+      "capability_family": "逐路结束位",
+      "subject": "span",
+      "state": "部分路耗尽",
+      "invariant": "末拍排除且空路无行",
+      "observable": "空段呈现",
+      "primary_mechanism": "capacity",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/media.py"
+        ],
+        "functions": [
+          "locate",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "upper-3",
+      "task_type": "代码重构",
+      "capability_family": "逐路结束位",
+      "subject": "span",
+      "state": "部分路耗尽",
+      "invariant": "末拍排除且空路无行",
+      "observable": "范围描述",
+      "primary_mechanism": "capacity",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/media.py"
+        ],
+        "functions": [
+          "locate",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "upper-4",
+      "task_type": "质量保障",
+      "capability_family": "逐路结束位",
+      "subject": "span",
+      "state": "部分路耗尽",
+      "invariant": "末拍排除且空路无行",
+      "observable": "尾端截断量",
+      "primary_mechanism": "capacity",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/media.py"
+        ],
+        "functions": [
+          "locate",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "upper-5",
+      "task_type": "项目维护",
+      "capability_family": "逐路结束位",
+      "subject": "span",
+      "state": "部分路耗尽",
+      "invariant": "末拍排除且空路无行",
+      "observable": "末拍说明",
+      "primary_mechanism": "capacity",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/media.py"
+        ],
+        "functions": [
+          "locate",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "upper-6",
+      "task_type": "技术讨论",
+      "capability_family": "逐路结束位",
+      "subject": "span",
+      "state": "部分路耗尽",
+      "invariant": "末拍排除且空路无行",
+      "observable": "长短路倾斜",
+      "primary_mechanism": "capacity",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/media.py"
+        ],
+        "functions": [
+          "locate",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "upper-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "逐路结束位",
+      "subject": "span",
+      "state": "部分路耗尽",
+      "invariant": "末拍排除且空路无行",
+      "observable": "空窗与耗尽区分",
+      "primary_mechanism": "capacity",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/media.py"
+        ],
+        "functions": [
+          "locate",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "upper-8",
+      "task_type": "部署运维",
+      "capability_family": "逐路结束位",
+      "subject": "span",
+      "state": "部分路耗尽",
+      "invariant": "末拍排除且空路无行",
+      "observable": "末端只读核查",
+      "primary_mechanism": "capacity",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/media.py"
+        ],
+        "functions": [
+          "locate",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "upper-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "逐路结束位",
+      "subject": "span",
+      "state": "部分路耗尽",
+      "invariant": "末拍排除且空路无行",
+      "observable": "尾路分布",
+      "primary_mechanism": "capacity",
+      "workflow_ids": [
+        "bounds"
+      ],
+      "source_anchors": [
+        "seekweft/bounds.py",
+        "seekweft/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bounds.py",
+          "seekweft/media.py"
+        ],
+        "functions": [
+          "locate",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "fetch-1",
+      "task_type": "功能开发",
+      "capability_family": "每路实取量",
+      "subject": "track",
+      "state": "跨取数块",
+      "invariant": "只在本路上界内读",
+      "observable": "读取边界",
+      "primary_mechanism": "resource_lifecycle",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/readers.py",
+        "seekweft/merge.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/readers.py",
+          "seekweft/merge.py"
+        ],
+        "functions": [
+          "peek",
+          "collect"
+        ]
+      },
+      "extension_seam_id": "fetch"
+    },
+    {
+      "id": "fetch-2",
+      "task_type": "功能优化",
+      "capability_family": "每路实取量",
+      "subject": "track",
+      "state": "跨取数块",
+      "invariant": "只在本路上界内读",
+      "observable": "单次预取覆盖",
+      "primary_mechanism": "resource_lifecycle",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/readers.py",
+        "seekweft/merge.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/readers.py",
+          "seekweft/merge.py"
+        ],
+        "functions": [
+          "peek",
+          "collect"
+        ]
+      }
+    },
+    {
+      "id": "fetch-3",
+      "task_type": "代码重构",
+      "capability_family": "每路实取量",
+      "subject": "track",
+      "state": "跨取数块",
+      "invariant": "只在本路上界内读",
+      "observable": "读柄生命周期",
+      "primary_mechanism": "resource_lifecycle",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/readers.py",
+        "seekweft/merge.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/readers.py",
+          "seekweft/merge.py"
+        ],
+        "functions": [
+          "peek",
+          "collect"
+        ]
+      }
+    },
+    {
+      "id": "fetch-4",
+      "task_type": "质量保障",
+      "capability_family": "每路实取量",
+      "subject": "track",
+      "state": "跨取数块",
+      "invariant": "只在本路上界内读",
+      "observable": "短读拒绝",
+      "primary_mechanism": "resource_lifecycle",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/readers.py",
+        "seekweft/merge.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/readers.py",
+          "seekweft/merge.py"
+        ],
+        "functions": [
+          "peek",
+          "collect"
+        ]
+      }
+    },
+    {
+      "id": "fetch-5",
+      "task_type": "项目维护",
+      "capability_family": "每路实取量",
+      "subject": "track",
+      "state": "跨取数块",
+      "invariant": "只在本路上界内读",
+      "observable": "实取行口径",
+      "primary_mechanism": "resource_lifecycle",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/readers.py",
+        "seekweft/merge.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/readers.py",
+          "seekweft/merge.py"
+        ],
+        "functions": [
+          "peek",
+          "collect"
+        ]
+      }
+    },
+    {
+      "id": "fetch-6",
+      "task_type": "技术讨论",
+      "capability_family": "每路实取量",
+      "subject": "track",
+      "state": "跨取数块",
+      "invariant": "只在本路上界内读",
+      "observable": "长扫调用压力",
+      "primary_mechanism": "resource_lifecycle",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/readers.py",
+        "seekweft/merge.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/readers.py",
+          "seekweft/merge.py"
+        ],
+        "functions": [
+          "peek",
+          "collect"
+        ]
+      }
+    },
+    {
+      "id": "fetch-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "每路实取量",
+      "subject": "track",
+      "state": "跨取数块",
+      "invariant": "只在本路上界内读",
+      "observable": "读取放大归属",
+      "primary_mechanism": "resource_lifecycle",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/readers.py",
+        "seekweft/merge.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/readers.py",
+          "seekweft/merge.py"
+        ],
+        "functions": [
+          "peek",
+          "collect"
+        ]
+      }
+    },
+    {
+      "id": "fetch-8",
+      "task_type": "部署运维",
+      "capability_family": "每路实取量",
+      "subject": "track",
+      "state": "跨取数块",
+      "invariant": "只在本路上界内读",
+      "observable": "文件描述符余量",
+      "primary_mechanism": "resource_lifecycle",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/readers.py",
+        "seekweft/merge.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/readers.py",
+          "seekweft/merge.py"
+        ],
+        "functions": [
+          "peek",
+          "collect"
+        ]
+      }
+    },
+    {
+      "id": "fetch-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "每路实取量",
+      "subject": "track",
+      "state": "跨取数块",
+      "invariant": "只在本路上界内读",
+      "observable": "逐路读量明细",
+      "primary_mechanism": "resource_lifecycle",
+      "workflow_ids": [
+        "page"
+      ],
+      "source_anchors": [
+        "seekweft/readers.py",
+        "seekweft/merge.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/readers.py",
+          "seekweft/merge.py"
+        ],
+        "functions": [
+          "peek",
+          "collect"
+        ]
+      }
+    },
+    {
+      "id": "head-1",
+      "task_type": "功能开发",
+      "capability_family": "下一物理位置",
+      "subject": "cursor",
+      "state": "页末部分路未用",
+      "invariant": "进度只包括已交付行",
+      "observable": "前沿分布",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "position"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "collect",
+          "describe"
+        ]
+      },
+      "extension_seam_id": "head"
+    },
+    {
+      "id": "head-2",
+      "task_type": "功能优化",
+      "capability_family": "下一物理位置",
+      "subject": "cursor",
+      "state": "页末部分路未用",
+      "invariant": "进度只包括已交付行",
+      "observable": "位置反馈",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "position"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "collect",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "head-3",
+      "task_type": "代码重构",
+      "capability_family": "下一物理位置",
+      "subject": "cursor",
+      "state": "页末部分路未用",
+      "invariant": "进度只包括已交付行",
+      "observable": "推进决策",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "position"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "collect",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "head-4",
+      "task_type": "质量保障",
+      "capability_family": "下一物理位置",
+      "subject": "cursor",
+      "state": "页末部分路未用",
+      "invariant": "进度只包括已交付行",
+      "observable": "多页无缺口",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "position"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "collect",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "head-5",
+      "task_type": "项目维护",
+      "capability_family": "下一物理位置",
+      "subject": "cursor",
+      "state": "页末部分路未用",
+      "invariant": "进度只包括已交付行",
+      "observable": "位点约定",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "position"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "collect",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "head-6",
+      "task_type": "技术讨论",
+      "capability_family": "下一物理位置",
+      "subject": "cursor",
+      "state": "页末部分路未用",
+      "invariant": "进度只包括已交付行",
+      "observable": "页长影响",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "position"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "collect",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "head-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "下一物理位置",
+      "subject": "cursor",
+      "state": "页末部分路未用",
+      "invariant": "进度只包括已交付行",
+      "observable": "预读位置差异",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "position"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "collect",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "head-8",
+      "task_type": "部署运维",
+      "capability_family": "下一物理位置",
+      "subject": "cursor",
+      "state": "页末部分路未用",
+      "invariant": "进度只包括已交付行",
+      "observable": "读口占额",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "position"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "collect",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "head-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "下一物理位置",
+      "subject": "cursor",
+      "state": "页末部分路未用",
+      "invariant": "进度只包括已交付行",
+      "observable": "行号对应表",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "position"
+      ],
+      "source_anchors": [
+        "seekweft/merge.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/merge.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "collect",
+          "describe"
+        ]
+      }
+    },
+    {
+      "id": "retry-1",
+      "task_type": "功能开发",
+      "capability_family": "最近回执",
+      "subject": "page",
+      "state": "刚换代",
+      "invariant": "重取不改原代与计数",
+      "observable": "可重取范围",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "retry"
+      ],
+      "source_anchors": [
+        "seekweft/cursors.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/cursors.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "turn",
+          "replayed"
+        ]
+      },
+      "extension_seam_id": "retry"
+    },
+    {
+      "id": "retry-2",
+      "task_type": "功能优化",
+      "capability_family": "最近回执",
+      "subject": "page",
+      "state": "刚换代",
+      "invariant": "重取不改原代与计数",
+      "observable": "旧页重取判定",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "retry"
+      ],
+      "source_anchors": [
+        "seekweft/cursors.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/cursors.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "turn",
+          "replayed"
+        ]
+      }
+    },
+    {
+      "id": "retry-3",
+      "task_type": "代码重构",
+      "capability_family": "最近回执",
+      "subject": "page",
+      "state": "刚换代",
+      "invariant": "重取不改原代与计数",
+      "observable": "重取判定",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "retry"
+      ],
+      "source_anchors": [
+        "seekweft/cursors.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/cursors.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "turn",
+          "replayed"
+        ]
+      }
+    },
+    {
+      "id": "retry-4",
+      "task_type": "质量保障",
+      "capability_family": "最近回执",
+      "subject": "page",
+      "state": "刚换代",
+      "invariant": "重取不改原代与计数",
+      "observable": "重复提交次数",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "retry"
+      ],
+      "source_anchors": [
+        "seekweft/cursors.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/cursors.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "turn",
+          "replayed"
+        ]
+      }
+    },
+    {
+      "id": "retry-5",
+      "task_type": "项目维护",
+      "capability_family": "最近回执",
+      "subject": "page",
+      "state": "刚换代",
+      "invariant": "重取不改原代与计数",
+      "observable": "冲突状态说明",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "retry"
+      ],
+      "source_anchors": [
+        "seekweft/cursors.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/cursors.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "turn",
+          "replayed"
+        ]
+      }
+    },
+    {
+      "id": "retry-6",
+      "task_type": "技术讨论",
+      "capability_family": "最近回执",
+      "subject": "page",
+      "state": "刚换代",
+      "invariant": "重取不改原代与计数",
+      "observable": "历史代与复用",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "retry"
+      ],
+      "source_anchors": [
+        "seekweft/cursors.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/cursors.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "turn",
+          "replayed"
+        ]
+      }
+    },
+    {
+      "id": "retry-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "最近回执",
+      "subject": "page",
+      "state": "刚换代",
+      "invariant": "重取不改原代与计数",
+      "observable": "重复交付来源",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "retry"
+      ],
+      "source_anchors": [
+        "seekweft/cursors.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/cursors.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "turn",
+          "replayed"
+        ]
+      }
+    },
+    {
+      "id": "retry-8",
+      "task_type": "部署运维",
+      "capability_family": "最近回执",
+      "subject": "page",
+      "state": "刚换代",
+      "invariant": "重取不改原代与计数",
+      "observable": "断连后复读",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "retry"
+      ],
+      "source_anchors": [
+        "seekweft/cursors.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/cursors.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "turn",
+          "replayed"
+        ]
+      }
+    },
+    {
+      "id": "retry-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "最近回执",
+      "subject": "page",
+      "state": "刚换代",
+      "invariant": "重取不改原代与计数",
+      "observable": "复读凭证",
+      "primary_mechanism": "idempotency",
+      "workflow_ids": [
+        "retry"
+      ],
+      "source_anchors": [
+        "seekweft/cursors.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/cursors.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "turn",
+          "replayed"
+        ]
+      }
+    },
+    {
+      "id": "chain-1",
+      "task_type": "功能开发",
+      "capability_family": "累计前缀",
+      "subject": "prefix",
+      "state": "跨页交付",
+      "invariant": "前次摘要与本页摘要串接",
+      "observable": "前缀承接",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "cut"
+      ],
+      "source_anchors": [
+        "seekweft/receipt.py",
+        "seekweft/cursors.py",
+        "examples/cut.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/receipt.py",
+          "seekweft/cursors.py",
+          "examples/cut.py"
+        ],
+        "functions": [
+          "extend",
+          "turn"
+        ]
+      },
+      "extension_seam_id": "chain"
+    },
+    {
+      "id": "chain-2",
+      "task_type": "功能优化",
+      "capability_family": "累计前缀",
+      "subject": "prefix",
+      "state": "跨页交付",
+      "invariant": "前次摘要与本页摘要串接",
+      "observable": "页级完整性",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "cut"
+      ],
+      "source_anchors": [
+        "seekweft/receipt.py",
+        "seekweft/cursors.py",
+        "examples/cut.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/receipt.py",
+          "seekweft/cursors.py",
+          "examples/cut.py"
+        ],
+        "functions": [
+          "extend",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "chain-3",
+      "task_type": "代码重构",
+      "capability_family": "累计前缀",
+      "subject": "prefix",
+      "state": "跨页交付",
+      "invariant": "前次摘要与本页摘要串接",
+      "observable": "序列化责任",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "cut"
+      ],
+      "source_anchors": [
+        "seekweft/receipt.py",
+        "seekweft/cursors.py",
+        "examples/cut.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/receipt.py",
+          "seekweft/cursors.py",
+          "examples/cut.py"
+        ],
+        "functions": [
+          "extend",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "chain-4",
+      "task_type": "质量保障",
+      "capability_family": "累计前缀",
+      "subject": "prefix",
+      "state": "跨页交付",
+      "invariant": "前次摘要与本页摘要串接",
+      "observable": "链值复算",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "cut"
+      ],
+      "source_anchors": [
+        "seekweft/receipt.py",
+        "seekweft/cursors.py",
+        "examples/cut.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/receipt.py",
+          "seekweft/cursors.py",
+          "examples/cut.py"
+        ],
+        "functions": [
+          "extend",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "chain-5",
+      "task_type": "项目维护",
+      "capability_family": "累计前缀",
+      "subject": "prefix",
+      "state": "跨页交付",
+      "invariant": "前次摘要与本页摘要串接",
+      "observable": "字节约定",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "cut"
+      ],
+      "source_anchors": [
+        "seekweft/receipt.py",
+        "seekweft/cursors.py",
+        "examples/cut.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/receipt.py",
+          "seekweft/cursors.py",
+          "examples/cut.py"
+        ],
+        "functions": [
+          "extend",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "chain-6",
+      "task_type": "技术讨论",
+      "capability_family": "累计前缀",
+      "subject": "prefix",
+      "state": "跨页交付",
+      "invariant": "前次摘要与本页摘要串接",
+      "observable": "不同分页比较",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "cut"
+      ],
+      "source_anchors": [
+        "seekweft/receipt.py",
+        "seekweft/cursors.py",
+        "examples/cut.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/receipt.py",
+          "seekweft/cursors.py",
+          "examples/cut.py"
+        ],
+        "functions": [
+          "extend",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "chain-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "累计前缀",
+      "subject": "prefix",
+      "state": "跨页交付",
+      "invariant": "前次摘要与本页摘要串接",
+      "observable": "不一致首个页",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "cut"
+      ],
+      "source_anchors": [
+        "seekweft/receipt.py",
+        "seekweft/cursors.py",
+        "examples/cut.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/receipt.py",
+          "seekweft/cursors.py",
+          "examples/cut.py"
+        ],
+        "functions": [
+          "extend",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "chain-8",
+      "task_type": "部署运维",
+      "capability_family": "累计前缀",
+      "subject": "prefix",
+      "state": "跨页交付",
+      "invariant": "前次摘要与本页摘要串接",
+      "observable": "导出边界核实",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "cut"
+      ],
+      "source_anchors": [
+        "seekweft/receipt.py",
+        "seekweft/cursors.py",
+        "examples/cut.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/receipt.py",
+          "seekweft/cursors.py",
+          "examples/cut.py"
+        ],
+        "functions": [
+          "extend",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "chain-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "累计前缀",
+      "subject": "prefix",
+      "state": "跨页交付",
+      "invariant": "前次摘要与本页摘要串接",
+      "observable": "回执链材料",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "cut"
+      ],
+      "source_anchors": [
+        "seekweft/receipt.py",
+        "seekweft/cursors.py",
+        "examples/cut.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/receipt.py",
+          "seekweft/cursors.py",
+          "examples/cut.py"
+        ],
+        "functions": [
+          "extend",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "capture-1",
+      "task_type": "功能开发",
+      "capability_family": "冻结点",
+      "subject": "mark",
+      "state": "并发翻页",
+      "invariant": "书签位置匹配同一前缀",
+      "observable": "书签切面",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "mark"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/service.py",
+        "seekweft/handles.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/service.py",
+          "seekweft/handles.py"
+        ],
+        "functions": [
+          "capture",
+          "active"
+        ]
+      },
+      "extension_seam_id": "capture"
+    },
+    {
+      "id": "capture-2",
+      "task_type": "功能优化",
+      "capability_family": "冻结点",
+      "subject": "mark",
+      "state": "并发翻页",
+      "invariant": "书签位置匹配同一前缀",
+      "observable": "保存时机",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "mark"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/service.py",
+        "seekweft/handles.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/service.py",
+          "seekweft/handles.py"
+        ],
+        "functions": [
+          "capture",
+          "active"
+        ]
+      }
+    },
+    {
+      "id": "capture-3",
+      "task_type": "代码重构",
+      "capability_family": "冻结点",
+      "subject": "mark",
+      "state": "并发翻页",
+      "invariant": "书签位置匹配同一前缀",
+      "observable": "捕获边界",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "mark"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/service.py",
+        "seekweft/handles.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/service.py",
+          "seekweft/handles.py"
+        ],
+        "functions": [
+          "capture",
+          "active"
+        ]
+      }
+    },
+    {
+      "id": "capture-4",
+      "task_type": "质量保障",
+      "capability_family": "冻结点",
+      "subject": "mark",
+      "state": "并发翻页",
+      "invariant": "书签位置匹配同一前缀",
+      "observable": "竞争下前缀一致",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "mark"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/service.py",
+        "seekweft/handles.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/service.py",
+          "seekweft/handles.py"
+        ],
+        "functions": [
+          "capture",
+          "active"
+        ]
+      }
+    },
+    {
+      "id": "capture-5",
+      "task_type": "项目维护",
+      "capability_family": "冻结点",
+      "subject": "mark",
+      "state": "并发翻页",
+      "invariant": "书签位置匹配同一前缀",
+      "observable": "接班起点说明",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "mark"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/service.py",
+        "seekweft/handles.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/service.py",
+          "seekweft/handles.py"
+        ],
+        "functions": [
+          "capture",
+          "active"
+        ]
+      }
+    },
+    {
+      "id": "capture-6",
+      "task_type": "技术讨论",
+      "capability_family": "冻结点",
+      "subject": "mark",
+      "state": "并发翻页",
+      "invariant": "书签位置匹配同一前缀",
+      "observable": "位置保留代价",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "mark"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/service.py",
+        "seekweft/handles.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/service.py",
+          "seekweft/handles.py"
+        ],
+        "functions": [
+          "capture",
+          "active"
+        ]
+      }
+    },
+    {
+      "id": "capture-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "冻结点",
+      "subject": "mark",
+      "state": "并发翻页",
+      "invariant": "书签位置匹配同一前缀",
+      "observable": "错位书签追溯",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "mark"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/service.py",
+        "seekweft/handles.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/service.py",
+          "seekweft/handles.py"
+        ],
+        "functions": [
+          "capture",
+          "active"
+        ]
+      }
+    },
+    {
+      "id": "capture-8",
+      "task_type": "部署运维",
+      "capability_family": "冻结点",
+      "subject": "mark",
+      "state": "并发翻页",
+      "invariant": "书签位置匹配同一前缀",
+      "observable": "现场留签",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "mark"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/service.py",
+        "seekweft/handles.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/service.py",
+          "seekweft/handles.py"
+        ],
+        "functions": [
+          "capture",
+          "active"
+        ]
+      }
+    },
+    {
+      "id": "capture-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "冻结点",
+      "subject": "mark",
+      "state": "并发翻页",
+      "invariant": "书签位置匹配同一前缀",
+      "observable": "交接前缀",
+      "primary_mechanism": "export_freeze",
+      "workflow_ids": [
+        "mark"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/service.py",
+        "seekweft/handles.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/service.py",
+          "seekweft/handles.py"
+        ],
+        "functions": [
+          "capture",
+          "active"
+        ]
+      }
+    },
+    {
+      "id": "resume-1",
+      "task_type": "功能开发",
+      "capability_family": "续接页号",
+      "subject": "cursor",
+      "state": "母口已关闭",
+      "invariant": "续接不继承最近页",
+      "observable": "独立支路",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "resume"
+      ],
+      "source_anchors": [
+        "seekweft/service.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/service.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "attach",
+          "turn"
+        ]
+      },
+      "extension_seam_id": "resume"
+    },
+    {
+      "id": "resume-2",
+      "task_type": "功能优化",
+      "capability_family": "续接页号",
+      "subject": "cursor",
+      "state": "母口已关闭",
+      "invariant": "续接不继承最近页",
+      "observable": "续读范围",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "resume"
+      ],
+      "source_anchors": [
+        "seekweft/service.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/service.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "attach",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "resume-3",
+      "task_type": "代码重构",
+      "capability_family": "续接页号",
+      "subject": "cursor",
+      "state": "母口已关闭",
+      "invariant": "续接不继承最近页",
+      "observable": "重建读口",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "resume"
+      ],
+      "source_anchors": [
+        "seekweft/service.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/service.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "attach",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "resume-4",
+      "task_type": "质量保障",
+      "capability_family": "续接页号",
+      "subject": "cursor",
+      "state": "母口已关闭",
+      "invariant": "续接不继承最近页",
+      "observable": "反复恢复结果",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "resume"
+      ],
+      "source_anchors": [
+        "seekweft/service.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/service.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "attach",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "resume-5",
+      "task_type": "项目维护",
+      "capability_family": "续接页号",
+      "subject": "cursor",
+      "state": "母口已关闭",
+      "invariant": "续接不继承最近页",
+      "observable": "恢复边界",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "resume"
+      ],
+      "source_anchors": [
+        "seekweft/service.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/service.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "attach",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "resume-6",
+      "task_type": "技术讨论",
+      "capability_family": "续接页号",
+      "subject": "cursor",
+      "state": "母口已关闭",
+      "invariant": "续接不继承最近页",
+      "observable": "接续隔离性",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "resume"
+      ],
+      "source_anchors": [
+        "seekweft/service.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/service.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "attach",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "resume-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "续接页号",
+      "subject": "cursor",
+      "state": "母口已关闭",
+      "invariant": "续接不继承最近页",
+      "observable": "续接失败归因",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "resume"
+      ],
+      "source_anchors": [
+        "seekweft/service.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/service.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "attach",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "resume-8",
+      "task_type": "部署运维",
+      "capability_family": "续接页号",
+      "subject": "cursor",
+      "state": "母口已关闭",
+      "invariant": "续接不继承最近页",
+      "observable": "读口接管",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "resume"
+      ],
+      "source_anchors": [
+        "seekweft/service.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/service.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "attach",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "resume-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "续接页号",
+      "subject": "cursor",
+      "state": "母口已关闭",
+      "invariant": "续接不继承最近页",
+      "observable": "母子页对应",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "resume"
+      ],
+      "source_anchors": [
+        "seekweft/service.py",
+        "seekweft/cursors.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/service.py",
+          "seekweft/cursors.py"
+        ],
+        "functions": [
+          "attach",
+          "turn"
+        ]
+      }
+    },
+    {
+      "id": "retire-1",
+      "task_type": "功能开发",
+      "capability_family": "释放的前缀",
+      "subject": "mark",
+      "state": "撤销已接读书签",
+      "invariant": "续接的读口独立存续",
+      "observable": "撤销范围",
+      "primary_mechanism": "delete_removal",
+      "workflow_ids": [
+        "forget"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "release",
+          "get"
+        ]
+      },
+      "extension_seam_id": "retire"
+    },
+    {
+      "id": "retire-2",
+      "task_type": "功能优化",
+      "capability_family": "释放的前缀",
+      "subject": "mark",
+      "state": "撤销已接读书签",
+      "invariant": "续接的读口独立存续",
+      "observable": "名额归还",
+      "primary_mechanism": "delete_removal",
+      "workflow_ids": [
+        "forget"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "release",
+          "get"
+        ]
+      }
+    },
+    {
+      "id": "retire-3",
+      "task_type": "代码重构",
+      "capability_family": "释放的前缀",
+      "subject": "mark",
+      "state": "撤销已接读书签",
+      "invariant": "续接的读口独立存续",
+      "observable": "撤销资格",
+      "primary_mechanism": "delete_removal",
+      "workflow_ids": [
+        "forget"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "release",
+          "get"
+        ]
+      }
+    },
+    {
+      "id": "retire-4",
+      "task_type": "质量保障",
+      "capability_family": "释放的前缀",
+      "subject": "mark",
+      "state": "撤销已接读书签",
+      "invariant": "续接的读口独立存续",
+      "observable": "释放后接续",
+      "primary_mechanism": "delete_removal",
+      "workflow_ids": [
+        "forget"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "release",
+          "get"
+        ]
+      }
+    },
+    {
+      "id": "retire-5",
+      "task_type": "项目维护",
+      "capability_family": "释放的前缀",
+      "subject": "mark",
+      "state": "撤销已接读书签",
+      "invariant": "续接的读口独立存续",
+      "observable": "名额说明",
+      "primary_mechanism": "delete_removal",
+      "workflow_ids": [
+        "forget"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "release",
+          "get"
+        ]
+      }
+    },
+    {
+      "id": "retire-6",
+      "task_type": "技术讨论",
+      "capability_family": "释放的前缀",
+      "subject": "mark",
+      "state": "撤销已接读书签",
+      "invariant": "续接的读口独立存续",
+      "observable": "保留期选择",
+      "primary_mechanism": "delete_removal",
+      "workflow_ids": [
+        "forget"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "release",
+          "get"
+        ]
+      }
+    },
+    {
+      "id": "retire-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "释放的前缀",
+      "subject": "mark",
+      "state": "撤销已接读书签",
+      "invariant": "续接的读口独立存续",
+      "observable": "书签不存在",
+      "primary_mechanism": "delete_removal",
+      "workflow_ids": [
+        "forget"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "release",
+          "get"
+        ]
+      }
+    },
+    {
+      "id": "retire-8",
+      "task_type": "部署运维",
+      "capability_family": "释放的前缀",
+      "subject": "mark",
+      "state": "撤销已接读书签",
+      "invariant": "续接的读口独立存续",
+      "observable": "书签额度回收",
+      "primary_mechanism": "delete_removal",
+      "workflow_ids": [
+        "forget"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "release",
+          "get"
+        ]
+      }
+    },
+    {
+      "id": "retire-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "释放的前缀",
+      "subject": "mark",
+      "state": "撤销已接读书签",
+      "invariant": "续接的读口独立存续",
+      "observable": "撤销流水",
+      "primary_mechanism": "delete_removal",
+      "workflow_ids": [
+        "forget"
+      ],
+      "source_anchors": [
+        "seekweft/bookmarks.py",
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/bookmarks.py",
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "release",
+          "get"
+        ]
+      }
+    },
+    {
+      "id": "close-1",
+      "task_type": "功能开发",
+      "capability_family": "最终位置",
+      "subject": "cursor",
+      "state": "并发关闭",
+      "invariant": "关闭后不再交付",
+      "observable": "终点证明",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "close"
+      ],
+      "source_anchors": [
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "active",
+          "execute"
+        ]
+      },
+      "extension_seam_id": "close"
+    },
+    {
+      "id": "close-2",
+      "task_type": "功能优化",
+      "capability_family": "最终位置",
+      "subject": "cursor",
+      "state": "并发关闭",
+      "invariant": "关闭后不再交付",
+      "observable": "关闭交错",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "close"
+      ],
+      "source_anchors": [
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "active",
+          "execute"
+        ]
+      }
+    },
+    {
+      "id": "close-3",
+      "task_type": "代码重构",
+      "capability_family": "最终位置",
+      "subject": "cursor",
+      "state": "并发关闭",
+      "invariant": "关闭后不再交付",
+      "observable": "关闭串行点",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "close"
+      ],
+      "source_anchors": [
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "active",
+          "execute"
+        ]
+      }
+    },
+    {
+      "id": "close-4",
+      "task_type": "质量保障",
+      "capability_family": "最终位置",
+      "subject": "cursor",
+      "state": "并发关闭",
+      "invariant": "关闭后不再交付",
+      "observable": "在途完成状态",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "close"
+      ],
+      "source_anchors": [
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "active",
+          "execute"
+        ]
+      }
+    },
+    {
+      "id": "close-5",
+      "task_type": "项目维护",
+      "capability_family": "最终位置",
+      "subject": "cursor",
+      "state": "并发关闭",
+      "invariant": "关闭后不再交付",
+      "observable": "关口时序",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "close"
+      ],
+      "source_anchors": [
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "active",
+          "execute"
+        ]
+      }
+    },
+    {
+      "id": "close-6",
+      "task_type": "技术讨论",
+      "capability_family": "最终位置",
+      "subject": "cursor",
+      "state": "并发关闭",
+      "invariant": "关闭后不再交付",
+      "observable": "等待影响",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "close"
+      ],
+      "source_anchors": [
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "active",
+          "execute"
+        ]
+      }
+    },
+    {
+      "id": "close-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "最终位置",
+      "subject": "cursor",
+      "state": "并发关闭",
+      "invariant": "关闭后不再交付",
+      "observable": "读口丢失",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "close"
+      ],
+      "source_anchors": [
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "active",
+          "execute"
+        ]
+      }
+    },
+    {
+      "id": "close-8",
+      "task_type": "部署运维",
+      "capability_family": "最终位置",
+      "subject": "cursor",
+      "state": "并发关闭",
+      "invariant": "关闭后不再交付",
+      "observable": "读口退场",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "close"
+      ],
+      "source_anchors": [
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "active",
+          "execute"
+        ]
+      }
+    },
+    {
+      "id": "close-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "最终位置",
+      "subject": "cursor",
+      "state": "并发关闭",
+      "invariant": "关闭后不再交付",
+      "observable": "终点记录",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "close"
+      ],
+      "source_anchors": [
+        "seekweft/handles.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/handles.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "active",
+          "execute"
+        ]
+      }
+    },
+    {
+      "id": "tune-1",
+      "task_type": "功能开发",
+      "capability_family": "生效代号",
+      "subject": "revision",
+      "state": "竞争发布",
+      "invariant": "过期代不改上限",
+      "observable": "变更识别",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "tune"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "change",
+          "publish"
+        ]
+      },
+      "extension_seam_id": "tune"
+    },
+    {
+      "id": "tune-2",
+      "task_type": "功能优化",
+      "capability_family": "生效代号",
+      "subject": "revision",
+      "state": "竞争发布",
+      "invariant": "过期代不改上限",
+      "observable": "竞争处置",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "tune"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "change",
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "tune-3",
+      "task_type": "代码重构",
+      "capability_family": "生效代号",
+      "subject": "revision",
+      "state": "竞争发布",
+      "invariant": "过期代不改上限",
+      "observable": "换代临界区",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "tune"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "change",
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "tune-4",
+      "task_type": "质量保障",
+      "capability_family": "生效代号",
+      "subject": "revision",
+      "state": "竞争发布",
+      "invariant": "过期代不改上限",
+      "observable": "过期代冲突",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "tune"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "change",
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "tune-5",
+      "task_type": "项目维护",
+      "capability_family": "生效代号",
+      "subject": "revision",
+      "state": "竞争发布",
+      "invariant": "过期代不改上限",
+      "observable": "原地变更说明",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "tune"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "change",
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "tune-6",
+      "task_type": "技术讨论",
+      "capability_family": "生效代号",
+      "subject": "revision",
+      "state": "竞争发布",
+      "invariant": "过期代不改上限",
+      "observable": "切换粒度",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "tune"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "change",
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "tune-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "生效代号",
+      "subject": "revision",
+      "state": "竞争发布",
+      "invariant": "过期代不改上限",
+      "observable": "发布拒绝原因",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "tune"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "change",
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "tune-8",
+      "task_type": "部署运维",
+      "capability_family": "生效代号",
+      "subject": "revision",
+      "state": "竞争发布",
+      "invariant": "过期代不改上限",
+      "observable": "多控制方上线",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "tune"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "change",
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "tune-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "生效代号",
+      "subject": "revision",
+      "state": "竞争发布",
+      "invariant": "过期代不改上限",
+      "observable": "代次变更表",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "tune"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/meter.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/meter.py"
+        ],
+        "functions": [
+          "change",
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "restore-1",
+      "task_type": "功能开发",
+      "capability_family": "新代来源",
+      "subject": "revision",
+      "state": "旧值复用",
+      "invariant": "复原不会复用旧号",
+      "observable": "历史谱系",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "restore"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "recent",
+          "change"
+        ]
+      },
+      "extension_seam_id": "restore"
+    },
+    {
+      "id": "restore-2",
+      "task_type": "功能优化",
+      "capability_family": "新代来源",
+      "subject": "revision",
+      "state": "旧值复用",
+      "invariant": "复原不会复用旧号",
+      "observable": "复原资格",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "restore"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "recent",
+          "change"
+        ]
+      }
+    },
+    {
+      "id": "restore-3",
+      "task_type": "代码重构",
+      "capability_family": "新代来源",
+      "subject": "revision",
+      "state": "旧值复用",
+      "invariant": "复原不会复用旧号",
+      "observable": "历史选择",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "restore"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "recent",
+          "change"
+        ]
+      }
+    },
+    {
+      "id": "restore-4",
+      "task_type": "质量保障",
+      "capability_family": "新代来源",
+      "subject": "revision",
+      "state": "旧值复用",
+      "invariant": "复原不会复用旧号",
+      "observable": "保留边界",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "restore"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "recent",
+          "change"
+        ]
+      }
+    },
+    {
+      "id": "restore-5",
+      "task_type": "项目维护",
+      "capability_family": "新代来源",
+      "subject": "revision",
+      "state": "旧值复用",
+      "invariant": "复原不会复用旧号",
+      "observable": "复原窗口",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "restore"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "recent",
+          "change"
+        ]
+      }
+    },
+    {
+      "id": "restore-6",
+      "task_type": "技术讨论",
+      "capability_family": "新代来源",
+      "subject": "revision",
+      "state": "旧值复用",
+      "invariant": "复原不会复用旧号",
+      "observable": "代次保留成本",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "restore"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "recent",
+          "change"
+        ]
+      }
+    },
+    {
+      "id": "restore-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "新代来源",
+      "subject": "revision",
+      "state": "旧值复用",
+      "invariant": "复原不会复用旧号",
+      "observable": "复原后来源",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "restore"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "recent",
+          "change"
+        ]
+      }
+    },
+    {
+      "id": "restore-8",
+      "task_type": "部署运维",
+      "capability_family": "新代来源",
+      "subject": "revision",
+      "state": "旧值复用",
+      "invariant": "复原不会复用旧号",
+      "observable": "现场回撤",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "restore"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "recent",
+          "change"
+        ]
+      }
+    },
+    {
+      "id": "restore-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "新代来源",
+      "subject": "revision",
+      "state": "旧值复用",
+      "invariant": "复原不会复用旧号",
+      "observable": "代号关系链",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "restore"
+      ],
+      "source_anchors": [
+        "seekweft/policy.py",
+        "seekweft/service.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/policy.py",
+          "seekweft/service.py"
+        ],
+        "functions": [
+          "recent",
+          "change"
+        ]
+      }
+    },
+    {
+      "id": "live-1",
+      "task_type": "功能开发",
+      "capability_family": "现场归并量",
+      "subject": "sample",
+      "state": "热调在途",
+      "invariant": "同一进程按归并代计数",
+      "observable": "运行窗口",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "live"
+      ],
+      "source_anchors": [
+        "seekweft/process.py",
+        "seekweft/meter.py",
+        "examples/stream.py",
+        "examples/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/process.py",
+          "seekweft/meter.py",
+          "examples/stream.py",
+          "examples/watch.py"
+        ],
+        "functions": [
+          "observe",
+          "measure",
+          "replay",
+          "samples"
+        ]
+      },
+      "extension_seam_id": "live"
+    },
+    {
+      "id": "live-2",
+      "task_type": "功能优化",
+      "capability_family": "现场归并量",
+      "subject": "sample",
+      "state": "热调在途",
+      "invariant": "同一进程按归并代计数",
+      "observable": "在途采样",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "live"
+      ],
+      "source_anchors": [
+        "seekweft/process.py",
+        "seekweft/meter.py",
+        "examples/stream.py",
+        "examples/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/process.py",
+          "seekweft/meter.py",
+          "examples/stream.py",
+          "examples/watch.py"
+        ],
+        "functions": [
+          "observe",
+          "measure",
+          "replay",
+          "samples"
+        ]
+      }
+    },
+    {
+      "id": "live-3",
+      "task_type": "代码重构",
+      "capability_family": "现场归并量",
+      "subject": "sample",
+      "state": "热调在途",
+      "invariant": "同一进程按归并代计数",
+      "observable": "计数归属",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "live"
+      ],
+      "source_anchors": [
+        "seekweft/process.py",
+        "seekweft/meter.py",
+        "examples/stream.py",
+        "examples/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/process.py",
+          "seekweft/meter.py",
+          "examples/stream.py",
+          "examples/watch.py"
+        ],
+        "functions": [
+          "observe",
+          "measure",
+          "replay",
+          "samples"
+        ]
+      }
+    },
+    {
+      "id": "live-4",
+      "task_type": "质量保障",
+      "capability_family": "现场归并量",
+      "subject": "sample",
+      "state": "热调在途",
+      "invariant": "同一进程按归并代计数",
+      "observable": "有流量时换代",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "live"
+      ],
+      "source_anchors": [
+        "seekweft/process.py",
+        "seekweft/meter.py",
+        "examples/stream.py",
+        "examples/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/process.py",
+          "seekweft/meter.py",
+          "examples/stream.py",
+          "examples/watch.py"
+        ],
+        "functions": [
+          "observe",
+          "measure",
+          "replay",
+          "samples"
+        ]
+      }
+    },
+    {
+      "id": "live-5",
+      "task_type": "项目维护",
+      "capability_family": "现场归并量",
+      "subject": "sample",
+      "state": "热调在途",
+      "invariant": "同一进程按归并代计数",
+      "observable": "读量解释",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "live"
+      ],
+      "source_anchors": [
+        "seekweft/process.py",
+        "seekweft/meter.py",
+        "examples/stream.py",
+        "examples/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/process.py",
+          "seekweft/meter.py",
+          "examples/stream.py",
+          "examples/watch.py"
+        ],
+        "functions": [
+          "observe",
+          "measure",
+          "replay",
+          "samples"
+        ]
+      }
+    },
+    {
+      "id": "live-6",
+      "task_type": "技术讨论",
+      "capability_family": "现场归并量",
+      "subject": "sample",
+      "state": "热调在途",
+      "invariant": "同一进程按归并代计数",
+      "observable": "混合负载选择",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "live"
+      ],
+      "source_anchors": [
+        "seekweft/process.py",
+        "seekweft/meter.py",
+        "examples/stream.py",
+        "examples/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/process.py",
+          "seekweft/meter.py",
+          "examples/stream.py",
+          "examples/watch.py"
+        ],
+        "functions": [
+          "observe",
+          "measure",
+          "replay",
+          "samples"
+        ]
+      }
+    },
+    {
+      "id": "live-7",
+      "task_type": "问题排查与诊断",
+      "capability_family": "现场归并量",
+      "subject": "sample",
+      "state": "热调在途",
+      "invariant": "同一进程按归并代计数",
+      "observable": "进程读数异常",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "live"
+      ],
+      "source_anchors": [
+        "seekweft/process.py",
+        "seekweft/meter.py",
+        "examples/stream.py",
+        "examples/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/process.py",
+          "seekweft/meter.py",
+          "examples/stream.py",
+          "examples/watch.py"
+        ],
+        "functions": [
+          "observe",
+          "measure",
+          "replay",
+          "samples"
+        ]
+      }
+    },
+    {
+      "id": "live-8",
+      "task_type": "部署运维",
+      "capability_family": "现场归并量",
+      "subject": "sample",
+      "state": "热调在途",
+      "invariant": "同一进程按归并代计数",
+      "observable": "运行中复测",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "live"
+      ],
+      "source_anchors": [
+        "seekweft/process.py",
+        "seekweft/meter.py",
+        "examples/stream.py",
+        "examples/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/process.py",
+          "seekweft/meter.py",
+          "examples/stream.py",
+          "examples/watch.py"
+        ],
+        "functions": [
+          "observe",
+          "measure",
+          "replay",
+          "samples"
+        ]
+      }
+    },
+    {
+      "id": "live-9",
+      "task_type": "泛Agent需求",
+      "capability_family": "现场归并量",
+      "subject": "sample",
+      "state": "热调在途",
+      "invariant": "同一进程按归并代计数",
+      "observable": "实流样本",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "live"
+      ],
+      "source_anchors": [
+        "seekweft/process.py",
+        "seekweft/meter.py",
+        "examples/stream.py",
+        "examples/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "seekweft/process.py",
+          "seekweft/meter.py",
+          "examples/stream.py",
+          "examples/watch.py"
+        ],
+        "functions": [
+          "observe",
+          "measure",
+          "replay",
+          "samples"
+        ]
+      }
+    }
+  ]
+}

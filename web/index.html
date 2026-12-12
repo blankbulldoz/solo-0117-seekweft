@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>寻序 · 块设备轨迹归并</title><link rel="stylesheet" href="/desk.css">
+<script type="module" src="/desk.js"></script>
+</head>
+<body>
+<header><div class="brand"><svg width="38" height="36" viewBox="0 0 38 36" fill="none" stroke="currentColor" stroke-width="3"><path d="M1 6h11l12 12h13M1 18h20M1 30h11l12-12"/></svg><b>寻序</b><span>块设备轨迹归并</span></div><span id="live">正在连接</span></header>
+<main>
+<aside>
+<section><h2>选择轨迹 <small id="trackCount"></small></h2><div id="lanes"></div>
+<div class="line"><label>起始拍<input id="start" type="number" min="0" value="0"></label><label>结束拍（不含）<input id="stop" type="number" value="100000"></label></div>
+<label>每页事件数<input id="size" type="number" min="1" max="4096" value="16"></label>
+<div class="line"><button id="bounds">预核范围</button><button class="main" id="open">开始归并</button></div><p id="estimate"></p></section>
+<section><h2>交接书签 <small id="markCount"></small></h2><div id="marks"></div><button id="mark">保存下一页位置</button></section>
+</aside>
+<div class="sequence"><section class="paper">
+<div class="line controls"><h1>归并序列</h1><button id="retry">重取本页</button><button id="next" class="main">读取下一页 →</button></div>
+<div id="notice" role="status">选择处理器和拍段，开始读取。</div>
+<div id="rail"></div>
+<div class="scroll"><table><thead><tr><th>拍号</th><th>路号</th><th>行号</th><th>标签</th><th>事件</th><th>起扇区</th><th>扇区数</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="foot"></div><div class="line end"><button id="download">保存页回执</button><button id="close">关闭读口</button></div>
+</section></div>
+<aside><section><h2>在线取数 <small id="rev"></small></h2><label>每路每次最多取几行<input type="number" min="1" max="4096" id="grain" value="64"></label>
+<button class="main" id="tune">发布新策略</button><p>新策略从下次归并生效。在途页沿用原策略。</p>
+<div id="history"></div></section>
+<section><h2>进程现场 <button id="refresh">刷新</button></h2><dl id="meter"></dl></section></aside>
+</main></body></html>

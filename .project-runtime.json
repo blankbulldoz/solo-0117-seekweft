@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "language": "HTML + Python",
+  "project_shape": "fullstack",
+  "source_extensions": [
+    ".py",
+    ".html",
+    ".css",
+    ".js"
+  ],
+  "run_command": "python3 -m seekweft",
+  "build_command": "docker build -t seekweft:0117 .",
+  "testing": "deferred",
+  "workflow_checks": [
+    {
+      "workflow_id": "bounds",
+      "command": "docker run --rm seekweft:0117 python -m examples.tour bounds && docker run --rm seekweft:0117 python -m examples.tour bounds --other"
+    },
+    {
+      "workflow_id": "open",
+      "command": "docker run --rm seekweft:0117 python -m examples.tour open && docker run --rm seekweft:0117 python -m examples.tour open --other"
+    },
+    {
+      "workflow_id": "page",
+      "command": "docker run --rm seekweft:0117 python -m examples.tour page && docker run --rm seekweft:0117 python -m examples.tour page --other"
+    },
+    {
+      "workflow_id": "retry",
+      "command": "docker run --rm seekweft:0117 python -m examples.tour retry && docker run --rm seekweft:0117 python -m examples.tour retry --other"
+    },
+    {
+      "workflow_id": "position",
+      "command": "docker run --rm seekweft:0117 python -m examples.tour position && docker run --rm seekweft:0117 python -m examples.tour position --other"
+    },
+    {
+      "workflow_id": "mark",
+      "command": "docker run --rm seekweft:0117 python -m examples.tour mark && docker run --rm seekweft:0117 python -m examples.tour mark --other"
+    },
+    {
+      "workflow_id": "resume",
+      "command": "docker run --rm seekweft:0117 python -m examples.tour resume && docker run --rm seekweft:0117 python -m examples.tour resume --other"
+    },
+    {
+      "workflow_id": "forget",
+      "command": "docker run --rm seekweft:0117 python -m examples.tour forget && docker run --rm seekweft:0117 python -m examples.tour forget --other"
+    },
+    {
+      "workflow_id": "close",
+      "command": "docker run --rm seekweft:0117 python -m examples.tour close && docker run --rm seekweft:0117 python -m examples.tour close --other"
+    },
+    {
+      "workflow_id": "tune",
+      "command": "docker run --rm seekweft:0117 python -m examples.tour tune && docker run --rm seekweft:0117 python -m examples.tour tune --other"
+    },
+    {
+      "workflow_id": "restore",
+      "command": "docker run --rm seekweft:0117 python -m examples.tour restore && docker run --rm seekweft:0117 python -m examples.tour restore --other"
+    },
+    {
+      "workflow_id": "web",
+      "command": "docker run --rm seekweft:0117 python -m examples.tour web && docker run --rm seekweft:0117 python -m examples.tour web --other"
+    },
+    {
+      "workflow_id": "cut",
+      "command": "docker run --rm seekweft:0117 python -m examples.cut --stop 2 --repeat 0 && docker run --rm seekweft:0117 python -m examples.cut --start 90000 --stop 90001"
+    },
+    {
+      "workflow_id": "live",
+      "command": "docker run --rm seekweft:0117 python -m examples.stream --grain 1 --switch 64"
+    }
+  ]
+}

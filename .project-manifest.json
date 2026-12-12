@@ -1,0 +1,389 @@
+{
+  "schema_version": 1,
+  "project_name": "solo-0117-seekweft",
+  "project_shape": "fullstack",
+  "modules": [
+    {
+      "id": "wire",
+      "purpose": "同源请求与响应边界",
+      "paths": [
+        "seekweft/server.py",
+        "seekweft/wire.py",
+        "seekweft/fields.py",
+        "seekweft/__main__.py"
+      ]
+    },
+    {
+      "id": "media",
+      "purpose": "合成、定长行解码与介质启动核验",
+      "paths": [
+        "seekweft/synth.py",
+        "seekweft/records.py",
+        "seekweft/media.py"
+      ]
+    },
+    {
+      "id": "window",
+      "purpose": "拍段和物理行位置",
+      "paths": [
+        "seekweft/bounds.py"
+      ]
+    },
+    {
+      "id": "stream",
+      "purpose": "限定取数与多路稳定归并",
+      "paths": [
+        "seekweft/readers.py",
+        "seekweft/merge.py"
+      ]
+    },
+    {
+      "id": "progress",
+      "purpose": "独占推进、最近回执与链摘要",
+      "paths": [
+        "seekweft/cursors.py",
+        "seekweft/receipt.py"
+      ]
+    },
+    {
+      "id": "handoff",
+      "purpose": "读口名额与页间书签",
+      "paths": [
+        "seekweft/handles.py",
+        "seekweft/bookmarks.py"
+      ]
+    },
+    {
+      "id": "change",
+      "purpose": "条件换代与历史复原",
+      "paths": [
+        "seekweft/policy.py"
+      ]
+    },
+    {
+      "id": "runtime",
+      "purpose": "进程资源和在途计数",
+      "paths": [
+        "seekweft/meter.py",
+        "seekweft/process.py"
+      ]
+    },
+    {
+      "id": "station",
+      "purpose": "动作分派及读口接续",
+      "paths": [
+        "seekweft/service.py"
+      ]
+    },
+    {
+      "id": "browser",
+      "purpose": "交互选段、热调与独立验签",
+      "paths": [
+        "seekweft/assets.py",
+        "web/index.html",
+        "web/desk.css",
+        "web/controls.js",
+        "web/desk.js",
+        "web/digest.js",
+        "web/common.js",
+        "web/sequence.js"
+      ]
+    },
+    {
+      "id": "consumer",
+      "purpose": "真实接读、截取、并发回放与现场抽样",
+      "paths": [
+        "examples/client.py",
+        "examples/tour.py",
+        "examples/stream.py",
+        "examples/cut.py",
+        "examples/watch.py"
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "id": "bounds",
+      "name": "预核拍段",
+      "entry": "POST /weft/bounds",
+      "module_ids": [
+        "wire",
+        "station",
+        "window",
+        "media"
+      ],
+      "success": "拍号映射为逐路半开行段",
+      "failure": "落在全部末拍后返回零行",
+      "steps": [
+        "预核拍段",
+        "拍号映射为逐路半开行段"
+      ],
+      "verification": "docker run --rm seekweft:0117 python -m examples.tour bounds && docker run --rm seekweft:0117 python -m examples.tour bounds --other"
+    },
+    {
+      "id": "open",
+      "name": "建立读口",
+      "entry": "POST /weft/open",
+      "module_ids": [
+        "wire",
+        "station",
+        "window",
+        "media",
+        "progress",
+        "handoff"
+      ],
+      "success": "开读返回新位置与页长",
+      "failure": "重复路号拒绝",
+      "steps": [
+        "建立读口",
+        "开读返回新位置与页长"
+      ],
+      "verification": "docker run --rm seekweft:0117 python -m examples.tour open && docker run --rm seekweft:0117 python -m examples.tour open --other"
+    },
+    {
+      "id": "page",
+      "name": "交付归并页",
+      "entry": "POST /weft/page",
+      "module_ids": [
+        "wire",
+        "station",
+        "stream",
+        "media",
+        "progress",
+        "change",
+        "runtime",
+        "handoff"
+      ],
+      "success": "按拍路行排序交付",
+      "failure": "越页冲突",
+      "steps": [
+        "交付归并页",
+        "按拍路行排序交付"
+      ],
+      "verification": "docker run --rm seekweft:0117 python -m examples.tour page && docker run --rm seekweft:0117 python -m examples.tour page --other"
+    },
+    {
+      "id": "retry",
+      "name": "重取最近成功页",
+      "entry": "POST /weft/page",
+      "module_ids": [
+        "wire",
+        "station",
+        "progress",
+        "runtime",
+        "handoff",
+        "change"
+      ],
+      "success": "换代后回执仍保留旧代",
+      "failure": "进一步翻页使旧页失效",
+      "steps": [
+        "重取最近成功页",
+        "换代后回执仍保留旧代"
+      ],
+      "verification": "docker run --rm seekweft:0117 python -m examples.tour retry && docker run --rm seekweft:0117 python -m examples.tour retry --other"
+    },
+    {
+      "id": "position",
+      "name": "核对下一行",
+      "entry": "POST /weft/position",
+      "module_ids": [
+        "wire",
+        "station",
+        "progress",
+        "handoff",
+        "stream"
+      ],
+      "success": "返回首个未读位置",
+      "failure": "推进后旧位置不再代表当前",
+      "steps": [
+        "核对下一行",
+        "返回首个未读位置"
+      ],
+      "verification": "docker run --rm seekweft:0117 python -m examples.tour position && docker run --rm seekweft:0117 python -m examples.tour position --other"
+    },
+    {
+      "id": "mark",
+      "name": "保存交接书签",
+      "entry": "POST /weft/mark",
+      "module_ids": [
+        "wire",
+        "station",
+        "handoff",
+        "progress"
+      ],
+      "success": "冻结页间位置",
+      "failure": "关闭读口后不能再取签",
+      "steps": [
+        "保存交接书签",
+        "冻结页间位置"
+      ],
+      "verification": "docker run --rm seekweft:0117 python -m examples.tour mark && docker run --rm seekweft:0117 python -m examples.tour mark --other"
+    },
+    {
+      "id": "resume",
+      "name": "从书签接读",
+      "entry": "POST /weft/resume",
+      "module_ids": [
+        "wire",
+        "station",
+        "handoff",
+        "progress",
+        "stream"
+      ],
+      "success": "原读口关闭后仍可接读",
+      "failure": "已撤销书签拒绝",
+      "steps": [
+        "从书签接读",
+        "原读口关闭后仍可接读"
+      ],
+      "verification": "docker run --rm seekweft:0117 python -m examples.tour resume && docker run --rm seekweft:0117 python -m examples.tour resume --other"
+    },
+    {
+      "id": "forget",
+      "name": "撤销书签",
+      "entry": "POST /weft/forget",
+      "module_ids": [
+        "wire",
+        "station",
+        "handoff",
+        "progress"
+      ],
+      "success": "归还名额并返回原前缀",
+      "failure": "再次撤销时标识不存在",
+      "steps": [
+        "撤销书签",
+        "归还名额并返回原前缀"
+      ],
+      "verification": "docker run --rm seekweft:0117 python -m examples.tour forget && docker run --rm seekweft:0117 python -m examples.tour forget --other"
+    },
+    {
+      "id": "close",
+      "name": "释放读口",
+      "entry": "POST /weft/close",
+      "module_ids": [
+        "wire",
+        "station",
+        "handoff",
+        "progress"
+      ],
+      "success": "关闭返回最终进度",
+      "failure": "关闭后取位置失败",
+      "steps": [
+        "释放读口",
+        "关闭返回最终进度"
+      ],
+      "verification": "docker run --rm seekweft:0117 python -m examples.tour close && docker run --rm seekweft:0117 python -m examples.tour close --other"
+    },
+    {
+      "id": "tune",
+      "name": "原地变更取数",
+      "entry": "POST /weft/tune",
+      "module_ids": [
+        "wire",
+        "station",
+        "change",
+        "runtime"
+      ],
+      "success": "条件相符时代号递增",
+      "failure": "过期代号拒绝",
+      "steps": [
+        "原地变更取数",
+        "条件相符时代号递增"
+      ],
+      "verification": "docker run --rm seekweft:0117 python -m examples.tour tune && docker run --rm seekweft:0117 python -m examples.tour tune --other"
+    },
+    {
+      "id": "restore",
+      "name": "复原历史上限",
+      "entry": "POST /weft/restore",
+      "module_ids": [
+        "wire",
+        "station",
+        "change",
+        "runtime"
+      ],
+      "success": "旧值进入新代",
+      "failure": "旧预期代号不可复原",
+      "steps": [
+        "复原历史上限",
+        "旧值进入新代"
+      ],
+      "verification": "docker run --rm seekweft:0117 python -m examples.tour restore && docker run --rm seekweft:0117 python -m examples.tour restore --other"
+    },
+    {
+      "id": "web",
+      "name": "打开选段工作面",
+      "entry": "GET /",
+      "module_ids": [
+        "wire",
+        "station",
+        "browser",
+        "runtime",
+        "media"
+      ],
+      "success": "网页和进程信息可读",
+      "failure": "未知页面返回404",
+      "steps": [
+        "打开选段工作面",
+        "网页和进程信息可读"
+      ],
+      "verification": "docker run --rm seekweft:0117 python -m examples.tour web && docker run --rm seekweft:0117 python -m examples.tour web --other"
+    },
+    {
+      "id": "cut",
+      "name": "截取回执流",
+      "entry": "python -m examples.cut",
+      "module_ids": [
+        "wire",
+        "station",
+        "consumer",
+        "stream",
+        "progress"
+      ],
+      "success": "选段回执含完整行",
+      "failure": "空段无事件",
+      "steps": [
+        "截取回执流",
+        "选段回执含完整行"
+      ],
+      "verification": "docker run --rm seekweft:0117 python -m examples.cut --stop 2 --repeat 0 && docker run --rm seekweft:0117 python -m examples.cut --start 90000 --stop 90001"
+    },
+    {
+      "id": "live",
+      "name": "并发回放换代",
+      "entry": "python -m examples.stream",
+      "module_ids": [
+        "wire",
+        "station",
+        "consumer",
+        "runtime",
+        "change",
+        "progress",
+        "stream"
+      ],
+      "success": "各读口交付同一前缀",
+      "failure": "没有重合时不能证明在途换代",
+      "steps": [
+        "并发回放换代",
+        "各读口交付同一前缀"
+      ],
+      "verification": "docker run --rm seekweft:0117 python -m examples.stream --grain 1 --switch 64"
+    }
+  ],
+  "complexity": {
+    "mechanisms": [
+      "定长二分定位",
+      "路内标签存续校验",
+      "跨路全序",
+      "取数截尾",
+      "最近页幂等",
+      "前缀摘要推进",
+      "书签不可变快照",
+      "读口独占",
+      "热调代号校验",
+      "历史复原",
+      "在途代次采样",
+      "浏览器独立验签"
+    ]
+  }
+}

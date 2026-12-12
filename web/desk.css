@@ -1,0 +1,239 @@
+:root {
+  color-scheme:light;
+  --ink:#162f37;
+  --muted:#526a70;
+  --teal:#007266;
+  --rule:#d6e1de;
+  --paper:#fff;
+  --wash:#f0f4f2;
+  font:14px/1.5 system-ui,sans-serif;
+  color:var(--ink);
+  background:var(--wash)}
+
+* {
+  box-sizing:border-box}
+body {
+  margin:0}
+header,.brand,.line,h2,.past,.ticket {
+  display:flex;
+  align-items:center;
+  gap:10px}
+header,h2,.past,.ticket {
+  justify-content:space-between}
+header {
+  background:#102e36;
+  color:white;
+  padding:16px 3vw}
+svg {
+  color:#6ee1b2}
+.brand b {
+  letter-spacing:3px;
+  font-size:22px}
+.brand span {
+  border-left:1px solid #526971;
+  padding-left:14px;
+  color:#cde2e0}
+#live {
+  color:#94e7c2;
+  font-size:13px}
+main {
+  display:grid;
+  grid-template-columns:244px minmax(0,1fr) 244px;
+  gap:18px;
+  max-width:1640px;
+  margin:auto;
+  padding:22px 3vw}
+section {
+  padding:18px;
+  border:1px solid var(--rule);
+  border-radius:12px;
+  background:var(--paper);
+  margin-bottom:16px}
+h1,h2,p {
+  margin:0}
+h1 {
+  font-size:20px;
+  margin-right:auto}
+h2 {
+  font-size:16px;
+  margin-bottom:14px}
+small,p,#foot,#marks {
+  font-weight:400;
+  color:var(--muted);
+  font-size:12px}
+p {
+  margin-top:12px}
+#estimate:empty {
+  display:none}
+label {
+  display:block;
+  font-size:13px;
+  min-width:0;
+  flex:1}
+input,button {
+  color:inherit;
+  font:inherit;
+  border:1px solid #bed0cb;
+  background:white;
+  border-radius:6px;
+  padding:8px 10px}
+input[type=number] {
+  width:100%;
+  margin:5px 0 12px;
+  font-variant-numeric:tabular-nums}
+button {
+  cursor:pointer;
+  font-size:13px;
+  font-weight:550}
+button:hover:enabled {
+  background:#e5f6ed}
+button:disabled {
+  opacity:.45;
+  cursor:default}
+button.main {
+  background:var(--teal);
+  color:white;
+  border-color:transparent}
+button.main:hover:enabled {
+  background:#004c45}
+aside button {
+  flex:1}
+#tune,#mark {
+  width:100%}
+#mark {
+  margin-top:12px}
+#lanes {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:6px;
+  margin-bottom:14px}
+#lanes label {
+  border:1px solid var(--rule);
+  padding:7px 2px;
+  text-align:center;
+  border-radius:5px;
+  cursor:pointer}
+#lanes label:has(:checked) {
+  background:#e8f7ef;
+  border-color:#a8d6c7}
+input[type=checkbox] {
+  vertical-align:middle;
+  accent-color:var(--teal)}
+.sequence {min-width:0}
+.paper {
+  padding:20px;
+  overflow:hidden}
+#notice {
+  padding:10px 12px;
+  background:#e8f6f1;
+  color:#175947;
+  margin:16px 0;
+  border-radius:6px;
+  font-size:13px}
+#notice.error {
+  background:#fff0dc;
+  color:#8e4500}
+#rail {
+  display:flex;
+  gap:2px;
+  margin-bottom:12px;
+  height:10px}
+#rail i {
+  flex:1;
+  background:var(--lane);
+  border-radius:2px}
+.scroll {
+  overflow:auto;
+  max-height:61vh;
+  min-height:270px}
+table {
+  width:100%;
+  font-size:13px;
+  border-collapse:collapse;
+  text-align:right;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+th,td {
+  padding:7px 9px;
+  border-bottom:1px solid #e6edeb}
+th {
+  position:sticky;
+  top:0;
+  background:#f4f7f6;
+  font-size:12px;
+  color:var(--muted)}
+tr:hover {
+  background:#f2faf6}
+td:nth-child(2) {
+  color:var(--lane);
+  font-weight:700}
+td:nth-child(5) {
+  font-weight:550}
+td.write {
+  color:#a4591b}
+#foot {
+  margin:14px 0;
+  overflow-wrap:anywhere}
+.end {
+  justify-content:flex-end}
+.past,.ticket {
+  border-top:1px solid var(--rule);
+  padding-top:10px;
+  margin-top:10px;
+  flex-wrap:wrap;
+  font-size:12px}
+.past button,.ticket button,h2 button {
+  flex:none;
+  padding:4px 8px;
+  font-size:12px}
+#history,#marks {
+  max-height:218px;
+  overflow:auto}
+dl {
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:10px;
+  font-size:13px;
+  margin-bottom:0}
+dd {
+  margin:0;
+  text-align:right;
+  font-variant-numeric:tabular-nums}
+dt {
+  color:var(--muted)}
+
+@media(max-width:1080px) {
+  main {
+  grid-template-columns:222px minmax(0,1fr)}
+aside:last-child {
+  grid-column:1/-1;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:16px}
+}
+
+@media(max-width:740px) {
+  main,aside:last-child {
+  display:block}
+.brand span {
+  display:none}
+main {
+  padding:12px}
+.paper,section {
+  padding:14px}
+.controls {
+  flex-wrap:wrap}
+h1 {
+  font-size:17px}
+.scroll {
+  min-height:130px}
+header {
+  padding:10px 14px}
+#lanes {
+  grid-template-columns:repeat(6,1fr)}
+#lanes label {
+  font-size:12px}
+th,td {
+  padding:6px}
+}
+
